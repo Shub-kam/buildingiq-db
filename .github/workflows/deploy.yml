@@ -10,9 +10,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -22,11 +22,12 @@ jobs:
       - name: Write Snowflake connection
         env:
           SF_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
-          SF_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_DEPLOY_KEY }}
+          SF_PRIVATE_KEY_B64: ${{ secrets.SNOWFLAKE_DEPLOY_KEY_B64 }}
         run: |
           mkdir -p ~/.snowflake
-          printf '%s\n' "$SF_PRIVATE_KEY" > ~/.snowflake/deploy_key.p8
+          echo "$SF_PRIVATE_KEY_B64" | base64 -d > ~/.snowflake/deploy_key.p8
           chmod 600 ~/.snowflake/deploy_key.p8
+          head -1 ~/.snowflake/deploy_key.p8
           cat > ~/.snowflake/connections.toml <<EOF
           [buildingiq_deploy]
           account = "$SF_ACCOUNT"
