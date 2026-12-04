@@ -1,0 +1,43 @@
+name: deploy-snowflake
+
+on:
+  push:
+    branches: [main]
+    paths: ['migrations/**']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install schemachange
+        run: pip install schemachange==4.4.0
+
+      - name: Write Snowflake connection
+        env:
+          SF_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SF_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.snowflake
+          printf '%s\n' "$SF_PRIVATE_KEY" > ~/.snowflake/deploy_key.p8
+          chmod 600 ~/.snowflake/deploy_key.p8
+          cat > ~/.snowflake/connections.toml <<EOF
+          [buildingiq_deploy]
+          account = "$SF_ACCOUNT"
+          user = "SVC_DEPLOY"
+          authenticator = "SNOWFLAKE_JWT"
+          private_key_file = "$HOME/.snowflake/deploy_key.p8"
+          role = "DEPLOYER"
+          warehouse = "LAB_WH"
+          database = "BUILDINGIQ_DEV"
+          EOF
+          chmod 600 ~/.snowflake/connections.toml
+
+      - name: Deploy
+        run: schemachange deploy -f migrations -C buildingiq_deploy -c BUILDINGIQ_DEV.SCHEMACHANGE.CHANGE_HISTORY
