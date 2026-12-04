@@ -24,10 +24,13 @@ jobs:
           SF_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
           SF_PRIVATE_KEY_B64: ${{ secrets.SNOWFLAKE_DEPLOY_KEY_B64 }}
         run: |
+          echo "Secret length: ${#SF_PRIVATE_KEY_B64}"
           mkdir -p ~/.snowflake
           echo "$SF_PRIVATE_KEY_B64" | base64 -d > ~/.snowflake/deploy_key.p8
           chmod 600 ~/.snowflake/deploy_key.p8
-          head -1 ~/.snowflake/deploy_key.p8
+          grep -q -- "-----BEGIN PRIVATE KEY-----" ~/.snowflake/deploy_key.p8 || { echo "::error::Key has no BEGIN line: the secret is incomplete"; exit 1; }
+          grep -q -- "-----END PRIVATE KEY-----"   ~/.snowflake/deploy_key.p8 || { echo "::error::Key has no END line: the secret is incomplete"; exit 1; }
+          echo "Key file OK"
           cat > ~/.snowflake/connections.toml <<EOF
           [buildingiq_deploy]
           account = "$SF_ACCOUNT"
